@@ -19,39 +19,29 @@ $etykiety = [
 ];
 
 $dzisiejsze = $pdo->query(
-    "SELECT TIME_FORMAT(r.godzina_od, '%H:%i') AS godzina_od,
-            TIME_FORMAT(r.godzina_do, '%H:%i') AS godzina_do,
-            r.status,
-            CONCAT(k.imie, ' ', k.nazwisko) AS klient,
-            CONCAT(p.imie, ' ', p.nazwisko) AS pracownik,
-            u.nazwa AS usluga
-     FROM rezerwacje r
-     JOIN uzytkownicy k  ON k.id  = r.uzytkownik_id
-     JOIN pracownicy pr  ON pr.id = r.pracownik_id
-     JOIN uzytkownicy p  ON p.id  = pr.uzytkownik_id
-     JOIN uslugi u       ON u.id  = r.usluga_id
-     WHERE r.data_rezerwacji = CURDATE()
-     ORDER BY r.godzina_od"
+    "SELECT TIME_FORMAT(godzina_od, '%H:%i') AS godzina_od,
+            TIME_FORMAT(godzina_do, '%H:%i') AS godzina_do,
+            status, klient, pracownik, usluga
+     FROM v_rezerwacje
+     WHERE data_rezerwacji = CURDATE()
+     ORDER BY godzina_od"
 )->fetchAll(PDO::FETCH_ASSOC);
 
 // statystyki: rezerwacje wg statusu, przychod, popularne uslugi i oblozenie pracownikow
 $wgStatusu = $pdo->query('SELECT status, COUNT(*) AS ile FROM rezerwacje GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
 
+// przychod liczy funkcja f_przychod(od, do) zapisana w bazie
 $przychod = $pdo->query(
-    "SELECT
-        COALESCE(SUM(CASE WHEN r.data_rezerwacji >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN u.cena END), 0) AS miesiac,
-        COALESCE(SUM(u.cena), 0) AS razem
-     FROM rezerwacje r JOIN uslugi u ON u.id = r.usluga_id
-     WHERE r.status = 'zrealizowana'"
+    "SELECT f_przychod(DATE_FORMAT(CURDATE(), '%Y-%m-01'), CURDATE()) AS miesiac,
+            f_przychod('2000-01-01', CURDATE()) AS razem"
 )->fetch(PDO::FETCH_ASSOC);
 
 $popularne = $pdo->query(
-    "SELECT u.nazwa, COUNT(*) AS ile
-     FROM rezerwacje r JOIN uslugi u ON u.id = r.usluga_id
-     WHERE r.status <> 'anulowana'
-     GROUP BY u.id, u.nazwa
-     ORDER BY ile DESC, u.nazwa
-     LIMIT 5"
+    'SELECT nazwa, bez_anulowanych AS ile
+     FROM v_statystyki_uslug
+     WHERE bez_anulowanych > 0
+     ORDER BY ile DESC, nazwa
+     LIMIT 5'
 )->fetchAll(PDO::FETCH_ASSOC);
 
 $oblozenie = $pdo->query(

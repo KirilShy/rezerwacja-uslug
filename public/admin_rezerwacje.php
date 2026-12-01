@@ -20,42 +20,37 @@ $warunki = ['1'];
 $parametry = [];
 
 if ($filtr['data_od']) {
-    $warunki[] = 'r.data_rezerwacji >= ?';
+    $warunki[] = 'data_rezerwacji >= ?';
     $parametry[] = $filtr['data_od'];
 }
 if ($filtr['data_do']) {
-    $warunki[] = 'r.data_rezerwacji <= ?';
+    $warunki[] = 'data_rezerwacji <= ?';
     $parametry[] = $filtr['data_do'];
 }
 if ($filtr['status']) {
-    $warunki[] = 'r.status = ?';
+    $warunki[] = 'status = ?';
     $parametry[] = $filtr['status'];
 }
 if ($filtr['pracownik']) {
-    $warunki[] = 'r.pracownik_id = ?';
+    $warunki[] = 'pracownik_id = ?';
     $parametry[] = $filtr['pracownik'];
 }
 if ($filtr['szukaj'] !== '') {
-    $warunki[] = "(CONCAT(kl.imie, ' ', kl.nazwisko) LIKE ? OR kl.email LIKE ?)";
+    $warunki[] = '(klient LIKE ? OR klient_email LIKE ?)';
     $parametry[] = '%' . $filtr['szukaj'] . '%';
     $parametry[] = '%' . $filtr['szukaj'] . '%';
 }
 
-$zrodlo = 'FROM rezerwacje r
-     JOIN uzytkownicy kl ON kl.id = r.uzytkownik_id
-     JOIN pracownicy p ON p.id = r.pracownik_id
-     JOIN uzytkownicy pu ON pu.id = p.uzytkownik_id
-     JOIN uslugi u ON u.id = r.usluga_id
-     WHERE ' . implode(' AND ', $warunki);
+// widok v_rezerwacje ma juz polaczone dane klienta, pracownika i uslugi
+$zrodlo = 'FROM v_rezerwacje WHERE ' . implode(' AND ', $warunki);
 
 // eksport do CSV: te same filtry co lista, wszystkie wiersze bez stronicowania
 if ($get('eksport') === 'csv') {
     $stmt = $pdo->prepare(
-        "SELECT r.id, r.data_rezerwacji, r.godzina_od, r.godzina_do, r.status,
-                CONCAT(kl.imie, ' ', kl.nazwisko) AS klient, kl.email, kl.telefon,
-                u.nazwa AS usluga, CONCAT(pu.imie, ' ', pu.nazwisko) AS pracownik, u.cena, r.komentarz
+        "SELECT id, data_rezerwacji, godzina_od, godzina_do, status, klient, klient_email, klient_telefon,
+                usluga, pracownik, cena, komentarz
          $zrodlo
-         ORDER BY r.data_rezerwacji, r.godzina_od"
+         ORDER BY data_rezerwacji, godzina_od"
     );
     $stmt->execute($parametry);
 
@@ -86,12 +81,9 @@ $stron = max(1, (int) ceil($wszystkich / NA_STRONIE));
 $strona = min(max(1, liczba($_GET['strona'] ?? '1')), $stron);
 
 $stmt = $pdo->prepare(
-    "SELECT r.id, r.data_rezerwacji, r.godzina_od, r.godzina_do, r.status,
-            CONCAT(kl.imie, ' ', kl.nazwisko) AS klient,
-            CONCAT(pu.imie, ' ', pu.nazwisko) AS pracownik,
-            u.nazwa AS usluga, u.cena
+    "SELECT id, data_rezerwacji, godzina_od, godzina_do, status, klient, pracownik, usluga, cena
      $zrodlo
-     ORDER BY r.data_rezerwacji DESC, r.godzina_od DESC
+     ORDER BY data_rezerwacji DESC, godzina_od DESC
      LIMIT " . NA_STRONIE . ' OFFSET ' . (($strona - 1) * NA_STRONIE)
 );
 $stmt->execute($parametry);

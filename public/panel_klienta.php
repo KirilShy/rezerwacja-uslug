@@ -24,16 +24,11 @@ if (postTekst('akcja') === 'anuluj') {
 
 // klient widzi wylacznie rezerwacje ze swoim id z sesji
 $stmt = $pdo->prepare(
-    "SELECT r.id, r.data_rezerwacji, r.godzina_od, r.godzina_do, r.status, r.komentarz,
-            u.nazwa AS usluga, u.cena,
-            CONCAT(pu.imie, ' ', pu.nazwisko) AS pracownik,
-            (r.status IN ('oczekujaca', 'potwierdzona') AND TIMESTAMP(r.data_rezerwacji, r.godzina_od) > NOW()) AS przyszla
-     FROM rezerwacje r
-     JOIN uslugi u ON u.id = r.usluga_id
-     JOIN pracownicy p ON p.id = r.pracownik_id
-     JOIN uzytkownicy pu ON pu.id = p.uzytkownik_id
-     WHERE r.uzytkownik_id = ?
-     ORDER BY r.data_rezerwacji, r.godzina_od"
+    // widok v_rezerwacje laczy rezerwacje z usluga, cena i pracownikiem oraz wylicza kolumne przyszla
+    'SELECT id, data_rezerwacji, godzina_od, godzina_do, status, komentarz, usluga, cena, pracownik, przyszla
+     FROM v_rezerwacje
+     WHERE uzytkownik_id = ?
+     ORDER BY data_rezerwacji, godzina_od'
 );
 $stmt->execute([$_SESSION['user_id']]);
 $rezerwacje = $stmt->fetchAll(PDO::FETCH_ASSOC);

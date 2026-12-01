@@ -11,12 +11,9 @@ $pracownikId = (int) $stmt->fetchColumn();
 function wizyty(PDO $pdo, int $pracownikId, string $warunek, string $kolejnosc): array
 {
     $stmt = $pdo->prepare(
-        "SELECT r.id, r.data_rezerwacji, r.godzina_od, r.godzina_do, r.status,
-                CONCAT(k.imie, ' ', k.nazwisko) AS klient, k.telefon, u.nazwa AS usluga
-         FROM rezerwacje r
-         JOIN uzytkownicy k ON k.id = r.uzytkownik_id
-         JOIN uslugi u ON u.id = r.usluga_id
-         WHERE r.pracownik_id = ? AND $warunek
+        "SELECT id, data_rezerwacji, godzina_od, godzina_do, status, klient, klient_telefon AS telefon, usluga
+         FROM v_rezerwacje
+         WHERE pracownik_id = ? AND $warunek
          ORDER BY $kolejnosc
          LIMIT 100"
     );
@@ -26,9 +23,9 @@ function wizyty(PDO $pdo, int $pracownikId, string $warunek, string $kolejnosc):
 }
 
 $sekcje = [
-    'Wizyty na dzis' => wizyty($pdo, $pracownikId, 'r.data_rezerwacji = CURDATE()', 'r.godzina_od'),
-    'Przyszle wizyty' => wizyty($pdo, $pracownikId, 'r.data_rezerwacji > CURDATE()', 'r.data_rezerwacji, r.godzina_od'),
-    'Historia' => wizyty($pdo, $pracownikId, 'r.data_rezerwacji < CURDATE()', 'r.data_rezerwacji DESC, r.godzina_od DESC'),
+    'Wizyty na dzis' => wizyty($pdo, $pracownikId, 'data_rezerwacji = CURDATE()', 'godzina_od'),
+    'Przyszle wizyty' => wizyty($pdo, $pracownikId, 'data_rezerwacji > CURDATE()', 'data_rezerwacji, godzina_od'),
+    'Historia' => wizyty($pdo, $pracownikId, 'data_rezerwacji < CURDATE()', 'data_rezerwacji DESC, godzina_od DESC'),
 ];
 
 naglowekStrony('Panel pracownika', menuGlowne());

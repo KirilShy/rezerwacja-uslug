@@ -34,16 +34,9 @@ if (postTekst('akcja') === 'status') {
 }
 
 $stmt = $pdo->prepare(
-    "SELECT r.*, u.nazwa AS usluga, u.czas_trwania, u.cena, k.nazwa AS kategoria,
-            CONCAT(kl.imie, ' ', kl.nazwisko) AS klient, kl.email, kl.telefon,
-            CONCAT(pu.imie, ' ', pu.nazwisko) AS pracownik
-     FROM rezerwacje r
-     JOIN uslugi u ON u.id = r.usluga_id
-     JOIN kategorie_uslug k ON k.id = u.kategoria_id
-     JOIN uzytkownicy kl ON kl.id = r.uzytkownik_id
-     JOIN pracownicy p ON p.id = r.pracownik_id
-     JOIN uzytkownicy pu ON pu.id = p.uzytkownik_id
-     WHERE r.id = ? AND ($warunek)"
+    "SELECT *, klient_email AS email, klient_telefon AS telefon
+     FROM v_rezerwacje
+     WHERE id = ? AND ($warunek)"
 );
 $stmt->execute(array_merge([$id], $parametry));
 $w = $stmt->fetch(PDO::FETCH_ASSOC);

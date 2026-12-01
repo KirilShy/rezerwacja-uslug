@@ -101,9 +101,10 @@ if ($akcja === 'dodaj' || $akcja === 'zapisz') {
 
 $uslugi = $pdo->query(
     'SELECT u.id, u.nazwa, u.czas_trwania, u.cena, u.aktywna, k.nazwa AS kategoria,
-            (SELECT COUNT(*) FROM rezerwacje r WHERE r.usluga_id = u.id) AS liczba_rezerwacji
+            s.wszystkie AS liczba_rezerwacji, s.przychod
      FROM uslugi u
      JOIN kategorie_uslug k ON k.id = u.kategoria_id
+     JOIN v_statystyki_uslug s ON s.id = u.id
      ORDER BY k.nazwa, u.nazwa'
 )->fetchAll();
 
@@ -121,6 +122,7 @@ naglowekAdmina('Uslugi');
             <th>Czas</th>
             <th>Cena</th>
             <th>Rezerwacje</th>
+            <th>Przychod</th>
             <th>Status</th>
             <th>Akcje</th>
         </tr>
@@ -131,6 +133,7 @@ naglowekAdmina('Uslugi');
                 <td><?= (int) $u['czas_trwania'] ?> min</td>
                 <td><?= number_format((float) $u['cena'], 2, ',', ' ') ?> zl</td>
                 <td><?= (int) $u['liczba_rezerwacji'] ?></td>
+                <td><?= cena($u['przychod']) ?></td>
                 <td><span class="status"><?= $u['aktywna'] ? 'Aktywna' : 'Nieaktywna' ?></span></td>
                 <td>
                     <div class="akcje">
