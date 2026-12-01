@@ -7,21 +7,22 @@ document.addEventListener('submit', function (zdarzenie) {
     }
 });
 
-// formularz wyboru daty z atrybutem data-terminy: po zmianie daty pobiera wolne godziny (AJAX)
-// i pokazuje je od razu pod formularzem; bez JavaScriptu formularz dziala jak zwykly GET
-document.addEventListener('change', async function (zdarzenie) {
-    const pole = zdarzenie.target;
-    const formularz = pole.form;
+// kalendarz w rezerwacji: klikniecie dnia pobiera wolne godziny (AJAX) i pokazuje je pod kalendarzem
+// bez przeladowania strony; bez JavaScriptu link w dniu prowadzi do zwyklej strony z godzinami
+document.addEventListener('click', async function (zdarzenie) {
+    const dzien = zdarzenie.target.closest('a[data-dzien]');
+    const lista = document.getElementById('godziny-ajax');
 
-    if (pole.name !== 'data' || !formularz || !formularz.dataset.terminy || !pole.value) {
+    if (!dzien || !lista) {
         return;
     }
 
-    const lista = document.getElementById('godziny-ajax');
+    zdarzenie.preventDefault();
+    document.querySelectorAll('a[data-dzien]').forEach(a => a.classList.toggle('wybrany', a === dzien));
     lista.textContent = 'Ladowanie...';
 
     try {
-        const odpowiedz = await fetch(formularz.dataset.terminy + '&data=' + encodeURIComponent(pole.value));
+        const odpowiedz = await fetch(lista.dataset.terminy + '&data=' + encodeURIComponent(dzien.dataset.dzien));
         const wynik = await odpowiedz.json();
 
         lista.textContent = '';
@@ -36,17 +37,17 @@ document.addEventListener('change', async function (zdarzenie) {
             return;
         }
 
-        const adres = new URL(formularz.action || location.href);
-        new FormData(formularz).forEach((wartosc, klucz) => adres.searchParams.set(klucz, wartosc));
+        const naglowek = document.createElement('p');
+        naglowek.textContent = 'Wolne godziny ' + dzien.dataset.dzien.split('-').reverse().join('.') + ':';
+        lista.append(naglowek);
 
         for (const godzina of wynik.terminy) {
-            adres.searchParams.set('godzina', godzina);
             const link = document.createElement('a');
-            link.href = adres.toString();
+            link.href = lista.dataset.adres + '&data=' + dzien.dataset.dzien + '&godzina=' + godzina;
             link.textContent = godzina;
             lista.append(link);
         }
     } catch (blad) {
-        lista.textContent = 'Nie udalo sie pobrac godzin. Uzyj przycisku "Pokaz godziny".';
+        location.href = dzien.href;
     }
 });

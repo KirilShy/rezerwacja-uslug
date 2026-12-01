@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../includes/wspolne.php';
 require __DIR__ . '/../includes/terminy.php';
+require __DIR__ . '/../includes/kalendarz.php';
 
 // kazdy krok bierze wybory z adresu i sprawdza je od nowa na serwerze
 $usluga = aktywnaUsluga($pdo, liczba($_GET['usluga'] ?? ''));
@@ -97,28 +98,25 @@ naglowekStrony('Rezerwacja terminu', menuGlowne());
 
 <?php elseif ($krok === 3): ?>
     <h2>Wybierz date</h2>
-    <p>Najblizsze dni pracy pracownika. Liczba w nawiasie to wolne godziny.</p>
-    <div class="wybor">
-        <?php for ($i = 0; $i < 21; $i++): ?>
-            <?php
-            $dzien = date('Y-m-d', strtotime("+$i days"));
-            if (!godzinyPracy($pdo, $pracownikId, $dzien)) {
-                continue;
-            }
-            $ile = count(wolneTerminy($pdo, $pracownikId, $dzien, (int) $usluga['czas_trwania']));
-            ?>
-            <?php if ($ile): ?>
-                <a href="<?= e($bazowyAdres . '&data=' . $dzien) ?>"><?= data($dzien) ?> (<?= $ile ?>)</a>
-            <?php endif; ?>
-        <?php endfor; ?>
-    </div>
-    <form method="get" class="filtry" data-terminy="<?= e('terminy_json.php?usluga=' . $usluga['id'] . '&pracownik=' . $pracownikId) ?>">
-        <input type="hidden" name="usluga" value="<?= (int) $usluga['id'] ?>">
-        <input type="hidden" name="pracownik" value="<?= $pracownikId ?>">
-        <label>Inna data: <input type="date" name="data" min="<?= date('Y-m-d') ?>" required></label>
-        <button type="submit">Pokaz godziny</button>
-    </form>
-    <div id="godziny-ajax" class="wybor" aria-live="polite"></div>
+    <p>Dni z wolnymi terminami sa podswietlone, liczba to wolne godziny.</p>
+    <?php
+    $miesiac = wybranyMiesiac(is_string($_GET['miesiac'] ?? null) ? $_GET['miesiac'] : '', date('Y-m-01'));
+    kalendarz($miesiac, function (string $dzien) use ($pdo, $pracownikId, $usluga, $bazowyAdres): string {
+        $nr = (int) substr($dzien, 8);
+        $ile = $dzien >= date('Y-m-d') ? count(wolneTerminy($pdo, $pracownikId, $dzien, (int) $usluga['czas_trwania'])) : 0;
+
+        if (!$ile) {
+            return '<span class="kalendarz-dzien niedostepny">' . $nr . '</span>';
+        }
+
+        // link dziala bez JavaScriptu; z JavaScriptem godziny laduja sie ponizej bez przeladowania (AJAX)
+        return '<a class="kalendarz-dzien wolny" data-dzien="' . $dzien . '" href="' . e($bazowyAdres . '&data=' . $dzien) . '">'
+            . $nr . '<small>' . $ile . '</small></a>';
+    }, $bazowyAdres, date('Y-m-01'));
+    ?>
+    <div id="godziny-ajax" class="wybor" aria-live="polite"
+         data-terminy="<?= e('terminy_json.php?usluga=' . $usluga['id'] . '&pracownik=' . $pracownikId) ?>"
+         data-adres="<?= e($bazowyAdres) ?>"></div>
 
 <?php elseif ($krok === 4): ?>
     <h2>Wybierz godzine</h2>

@@ -621,3 +621,78 @@ label.pole-wyboru input {
 .wykres-wiersz strong {
     text-align: right;
 }
+
+/* ===== kalendarz ===== */
+
+.kalendarz {
+    max-width: 520px;
+    margin-bottom: var(--odstep-lg);
+    padding: var(--odstep-lg);
+    background: var(--kolor-powierzchni);
+    border: 1px solid var(--kolor-ramka);
+    border-radius: var(--promien);
+    box-shadow: var(--cien);
+}
+
+.kalendarz-naglowek {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--odstep-md);
+}
+
+.kalendarz-naglowek a {
+    padding: 0 var(--odstep-sm);
+    font-size: 1.25rem;
+    text-decoration: none;
+}
+
+.kalendarz-siatka {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: var(--odstep-xs);
+    text-align: center;
+}
+
+.kalendarz-dzien-tygodnia {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--kolor-tekst-pomocniczy);
+}
+
+.kalendarz-dzien {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    border-radius: 4px;
+}
+
+.kalendarz-dzien small {
+    font-size: 0.7rem;
+}
+
+.kalendarz-dzien.niedostepny {
+    color: var(--kolor-ramka);
+}
+
+a.kalendarz-dzien.wolny {
+    font-weight: 700;
+    text-decoration: none;
+    background: var(--kolor-sukces-tlo);
+    border: 1px solid var(--kolor-sukces);
+    color: var(--kolor-tekst);
+}
+
+a.kalendarz-dzien.wolny:hover,
+a.kalendarz-dzien.wybrany {
+    color: #fff;
+    background: var(--kolor-glowny);
+    border-color: var(--kolor-glowny);
+}
+
+#godziny-ajax p {
+    flex-basis: 100%;
+    margin: 0;
+}
