@@ -58,7 +58,7 @@ try {
     $pdo->exec("INSERT INTO uzytkownicy (imie, nazwisko, email, haslo, rola) VALUES ('Test', 'Pracownik', 'test.pracownik@test.pl', 'x', 'pracownik')");
     $pdo->exec('INSERT INTO pracownicy (uzytkownik_id) VALUES (' . (int) $pdo->lastInsertId() . ')');
     $pracownik = (int) $pdo->lastInsertId();
-    $pdo->exec("INSERT INTO uzytkownicy (imie, nazwisko, email, haslo, rola) VALUES ('Test', 'Klient', 'test.klient@test.pl', 'x', 'klient')");
+    $pdo->exec("INSERT INTO uzytkownicy (imie, nazwisko, email, haslo, rola) VALUES ('Test', 'Klient', ' Test.Klient@TEST.pl', 'x', 'klient')");
     $klient = (int) $pdo->lastInsertId();
     $pdo->exec("INSERT INTO uslugi (kategoria_id, nazwa, czas_trwania, cena) VALUES ($kategoria, 'Test 60 min', 60, 10)");
     $uslugaId = (int) $pdo->lastInsertId();
@@ -90,6 +90,39 @@ try {
     $pdo->exec("INSERT INTO dni_wolne (pracownik_id, data_od, data_do) VALUES ($pracownik, '$poniedzialek', '$poniedzialek')");
     sprawdz('dzien wolny blokuje rezerwacje', bladTerminu($pdo, $usluga, $pracownik, $poniedzialek, '09:00'), 'Pracownik ma w tym dniu wolne.');
     sprawdz('dzien wolny nie ma wolnych godzin', wolneTerminy($pdo, $pracownik, $poniedzialek, 60), []);
+
+    echo "\nObiekty w bazie: funkcje, wyzwalacze, widoki\n";
+    $pdo->exec("DELETE FROM dni_wolne WHERE pracownik_id = $pracownik");
+    $pdo->exec("UPDATE rezerwacje SET status = 'oczekujaca' WHERE pracownik_id = $pracownik");
+    $kolizja = $pdo->query("SELECT f_koliduje($pracownik, '$poniedzialek', '10:30', '11:30', 0)")->fetchColumn();
+    sprawdz('f_koliduje widzi wizyte 10:00-11:00', (int) $kolizja, 1);
+
+    try {
+        $pdo->exec("INSERT INTO rezerwacje (uzytkownik_id, pracownik_id, usluga_id, data_rezerwacji, godzina_od, godzina_do)
+                    VALUES ($klient, $pracownik, $uslugaId, '$poniedzialek', '09:30', '10:30')");
+        $wynik = 'zapisano';
+    } catch (PDOException $e) {
+        $wynik = $e->getCode();
+    }
+    sprawdz('wyzwalacz blokuje nakladajaca sie wizyte (SQLSTATE 45000)', $wynik, '45000');
+
+    $pdo->exec('SET @zmienil_id = ' . $klient);
+    $pdo->exec("UPDATE rezerwacje SET status = 'potwierdzona' WHERE pracownik_id = $pracownik");
+    $historia = $pdo->query(
+        "SELECT CONCAT(IFNULL(h.status_przed, '-'), '>', h.status_po, ' ', h.zmienil_id)
+         FROM historia_statusow h JOIN rezerwacje r ON r.id = h.rezerwacja_id
+         WHERE r.pracownik_id = $pracownik ORDER BY h.id DESC LIMIT 1"
+    )->fetchColumn();
+    sprawdz('wyzwalacz zapisuje zmiane statusu w historii', $historia, "oczekujaca>potwierdzona $klient");
+
+    $email = $pdo->query("SELECT email FROM uzytkownicy WHERE id = $klient")->fetchColumn();
+    sprawdz('email zapisany malymi literami', $email, 'test.klient@test.pl');
+
+    $widok = $pdo->query("SELECT CONCAT(klient, ' / ', usluga) FROM v_rezerwacje WHERE pracownik_id = $pracownik")->fetchColumn();
+    sprawdz('widok v_rezerwacje laczy klienta i usluge', $widok, 'Test Klient / Test 60 min');
+
+    $oferta = $pdo->query("SELECT liczba_pracownikow FROM v_oferta WHERE id = $uslugaId")->fetchColumn();
+    sprawdz('widok v_oferta liczy pracownikow uslugi', (int) $oferta, 1);
 
     $pdo->exec("UPDATE pracownicy SET aktywny = 0 WHERE id = $pracownik");
     sprawdz('nieaktywny pracownik nie przyjmuje rezerwacji', bladTerminu($pdo, $usluga, $pracownik, $wtorek, '09:00'), 'Wybrany pracownik nie wykonuje tej uslugi.');

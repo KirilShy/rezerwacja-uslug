@@ -112,6 +112,143 @@ CREATE TABLE proby_logowania (
     INDEX idx_email_data (email, data_proby)
 );
 
+-- ===== funkcje, widoki i wyzwalacze =====
+-- DELIMITER zmienia znak konca polecenia, zeby srednik wewnatrz BEGIN ... END nie konczyl definicji
+
+DELIMITER $$
+
+-- liczba aktywnych rezerwacji pracownika nachodzacych na podany przedzial;
+-- dwie wizyty koliduja, gdy nowa zaczyna sie przed koncem istniejacej i konczy po jej poczatku
+CREATE FUNCTION f_koliduje(p_pracownik INT, p_data DATE, p_od TIME, p_do TIME, p_pomin_id INT)
+RETURNS INT
+READS SQL DATA
+BEGIN
+    DECLARE ile INT;
+
+    SELECT COUNT(*) INTO ile
+    FROM rezerwacje
+    WHERE pracownik_id = p_pracownik
+      AND data_rezerwacji = p_data
+      AND id <> p_pomin_id
+      AND status IN ('oczekujaca', 'potwierdzona')
+      AND godzina_od < p_do
+      AND godzina_do > p_od;
+
+    RETURN ile;
+END$$
+
+-- przychod ze zrealizowanych wizyt w podanym okresie
+CREATE FUNCTION f_przychod(p_od DATE, p_do DATE)
+RETURNS DECIMAL(10,2)
+READS SQL DATA
+BEGIN
+    DECLARE suma DECIMAL(10,2);
+
+    SELECT COALESCE(SUM(u.cena), 0) INTO suma
+    FROM rezerwacje r
+    JOIN uslugi u ON u.id = r.usluga_id
+    WHERE r.status = 'zrealizowana'
+      AND r.data_rezerwacji BETWEEN p_od AND p_do;
+
+    RETURN suma;
+END$$
+
+-- baza sama nie pozwoli zapisac nachodzacych na siebie wizyt, nawet z pominieciem aplikacji
+CREATE TRIGGER trg_rezerwacje_kolizja_dodanie
+BEFORE INSERT ON rezerwacje
+FOR EACH ROW
+BEGIN
+    IF NEW.status IN ('oczekujaca', 'potwierdzona')
+       AND f_koliduje(NEW.pracownik_id, NEW.data_rezerwacji, NEW.godzina_od, NEW.godzina_do, 0) > 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Termin koliduje z inna rezerwacja';
+    END IF;
+END$$
+
+CREATE TRIGGER trg_rezerwacje_kolizja_zmiana
+BEFORE UPDATE ON rezerwacje
+FOR EACH ROW
+BEGIN
+    IF NEW.status IN ('oczekujaca', 'potwierdzona')
+       AND f_koliduje(NEW.pracownik_id, NEW.data_rezerwacji, NEW.godzina_od, NEW.godzina_do, NEW.id) > 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Termin koliduje z inna rezerwacja';
+    END IF;
+END$$
+
+-- historia statusow zapisuje sie sama; aplikacja ustawia @zmienil_id na id zalogowanego uzytkownika
+CREATE TRIGGER trg_rezerwacje_historia_dodanie
+AFTER INSERT ON rezerwacje
+FOR EACH ROW
+BEGIN
+    INSERT INTO historia_statusow (rezerwacja_id, status_przed, status_po, zmienil_id)
+    VALUES (NEW.id, NULL, NEW.status, @zmienil_id);
+END$$
+
+CREATE TRIGGER trg_rezerwacje_historia_zmiana
+AFTER UPDATE ON rezerwacje
+FOR EACH ROW
+BEGIN
+    IF NEW.status <> OLD.status THEN
+        INSERT INTO historia_statusow (rezerwacja_id, status_przed, status_po, zmienil_id)
+        VALUES (NEW.id, OLD.status, NEW.status, @zmienil_id);
+    END IF;
+END$$
+
+-- email zawsze malymi literami i bez spacji, wiec Ewa@Klient.pl i ewa@klient.pl to ten sam login
+CREATE TRIGGER trg_uzytkownicy_email_dodanie
+BEFORE INSERT ON uzytkownicy
+FOR EACH ROW
+BEGIN
+    SET NEW.email = LOWER(TRIM(NEW.email));
+END$$
+
+CREATE TRIGGER trg_uzytkownicy_email_zmiana
+BEFORE UPDATE ON uzytkownicy
+FOR EACH ROW
+BEGIN
+    SET NEW.email = LOWER(TRIM(NEW.email));
+END$$
+
+DELIMITER ;
+
+-- rezerwacje ze wszystkimi danymi potrzebnymi na listach (klient, pracownik, usluga, cena)
+CREATE VIEW v_rezerwacje AS
+SELECT r.id, r.uzytkownik_id, r.pracownik_id, r.usluga_id,
+       r.data_rezerwacji, r.godzina_od, r.godzina_do, r.status, r.komentarz, r.data_utworzenia,
+       CONCAT(kl.imie, ' ', kl.nazwisko) AS klient, kl.email AS klient_email, kl.telefon AS klient_telefon,
+       CONCAT(pu.imie, ' ', pu.nazwisko) AS pracownik,
+       u.nazwa AS usluga, u.cena, u.czas_trwania, k.nazwa AS kategoria,
+       (r.status IN ('oczekujaca', 'potwierdzona') AND TIMESTAMP(r.data_rezerwacji, r.godzina_od) > NOW()) AS przyszla
+FROM rezerwacje r
+JOIN uzytkownicy kl ON kl.id = r.uzytkownik_id
+JOIN pracownicy p ON p.id = r.pracownik_id
+JOIN uzytkownicy pu ON pu.id = p.uzytkownik_id
+JOIN uslugi u ON u.id = r.usluga_id
+JOIN kategorie_uslug k ON k.id = u.kategoria_id;
+
+-- liczba rezerwacji i przychod dla kazdej uslugi
+CREATE VIEW v_statystyki_uslug AS
+SELECT u.id, u.nazwa, u.aktywna,
+       COUNT(r.id) AS wszystkie,
+       COALESCE(SUM(r.status <> 'anulowana'), 0) AS bez_anulowanych,
+       COALESCE(SUM(r.status = 'zrealizowana'), 0) AS zrealizowane,
+       COALESCE(SUM(CASE WHEN r.status = 'zrealizowana' THEN u.cena END), 0) AS przychod
+FROM uslugi u
+LEFT JOIN rezerwacje r ON r.usluga_id = u.id
+GROUP BY u.id, u.nazwa, u.aktywna;
+
+-- aktywne uslugi z kategoria i liczba pracownikow, ktorzy moga je wykonac
+CREATE VIEW v_oferta AS
+SELECT u.id, u.nazwa, u.opis, u.czas_trwania, u.cena,
+       k.id AS kategoria_id, k.nazwa AS kategoria, k.opis AS kategoria_opis,
+       (SELECT COUNT(*)
+        FROM pracownicy_uslugi pu
+        JOIN pracownicy p ON p.id = pu.pracownik_id
+        JOIN uzytkownicy us ON us.id = p.uzytkownik_id
+        WHERE pu.usluga_id = u.id AND p.aktywny = 1 AND us.aktywny = 1) AS liczba_pracownikow
+FROM uslugi u
+JOIN kategorie_uslug k ON k.id = u.kategoria_id
+WHERE u.aktywna = 1;
+
 -- Dane testowe (haslo dla wszystkich kont: haslo123)
 
 INSERT INTO uzytkownicy (imie, nazwisko, email, haslo, telefon, rola) VALUES
@@ -155,18 +292,29 @@ INSERT INTO dostepnosc_pracownikow (pracownik_id, dzien_tygodnia, godzina_od, go
 INSERT INTO dni_wolne (pracownik_id, data_od, data_do, powod) VALUES
 (2, CURDATE() + INTERVAL 14 DAY, CURDATE() + INTERVAL 20 DAY, 'Urlop');
 
-INSERT INTO rezerwacje (uzytkownik_id, pracownik_id, usluga_id, data_rezerwacji, godzina_od, godzina_do, status, komentarz) VALUES
-(4, 1, 1, CURDATE() - INTERVAL 14 DAY, '10:00:00', '10:30:00', 'zrealizowana', 'Komputer sie przegrzewa'),
-(5, 2, 3, CURDATE() - INTERVAL 7 DAY, '12:00:00', '13:30:00', 'zrealizowana', NULL),
-(4, 2, 5, CURDATE() - INTERVAL 3 DAY, '11:00:00', '12:00:00', 'anulowana', NULL),
-(5, 1, 2, CURDATE(), '13:00:00', '14:00:00', 'potwierdzona', 'Odbior po wymianie dysku'),
-(4, 1, 2, CURDATE() + INTERVAL 7 DAY, '10:00:00', '11:00:00', 'oczekujaca', 'Laptop nie widzi dysku'),
-(5, 2, 1, CURDATE() + INTERVAL 7 DAY, '14:00:00', '14:30:00', 'potwierdzona', NULL);
+-- kazda rezerwacja powstaje jako oczekujaca, a statusy zmienia pracownik lub klient;
+-- historie statusow zapisuja wyzwalacze, @zmienil_id wskazuje, kto wykonal operacje
+SET @zmienil_id = 4;
+INSERT INTO rezerwacje (uzytkownik_id, pracownik_id, usluga_id, data_rezerwacji, godzina_od, godzina_do, komentarz) VALUES
+(4, 1, 1, CURDATE() - INTERVAL 14 DAY, '10:00:00', '10:30:00', 'Komputer sie przegrzewa'),
+(4, 2, 5, CURDATE() - INTERVAL 3 DAY, '11:00:00', '12:00:00', NULL),
+(4, 1, 2, CURDATE() + INTERVAL 7 DAY, '10:00:00', '11:00:00', 'Laptop nie widzi dysku');
 
-INSERT INTO historia_statusow (rezerwacja_id, status_przed, status_po, zmienil_id) VALUES
-(1, NULL, 'oczekujaca', 4), (1, 'oczekujaca', 'potwierdzona', 2), (1, 'potwierdzona', 'zrealizowana', 2),
-(2, NULL, 'oczekujaca', 5), (2, 'oczekujaca', 'zrealizowana', 3),
-(3, NULL, 'oczekujaca', 4), (3, 'oczekujaca', 'anulowana', 4),
-(4, NULL, 'oczekujaca', 5), (4, 'oczekujaca', 'potwierdzona', 1),
-(5, NULL, 'oczekujaca', 4),
-(6, NULL, 'oczekujaca', 5), (6, 'oczekujaca', 'potwierdzona', 3);
+SET @zmienil_id = 5;
+INSERT INTO rezerwacje (uzytkownik_id, pracownik_id, usluga_id, data_rezerwacji, godzina_od, godzina_do, komentarz) VALUES
+(5, 2, 3, CURDATE() - INTERVAL 7 DAY, '12:00:00', '13:30:00', NULL),
+(5, 1, 2, CURDATE(), '13:00:00', '14:00:00', 'Odbior po wymianie dysku'),
+(5, 2, 1, CURDATE() + INTERVAL 7 DAY, '14:00:00', '14:30:00', NULL);
+
+SET @zmienil_id = 2;
+UPDATE rezerwacje SET status = 'potwierdzona' WHERE id IN (1, 5);
+UPDATE rezerwacje SET status = 'zrealizowana' WHERE id = 1;
+
+SET @zmienil_id = 3;
+UPDATE rezerwacje SET status = 'zrealizowana' WHERE id = 4;
+UPDATE rezerwacje SET status = 'potwierdzona' WHERE id = 6;
+
+SET @zmienil_id = 4;
+UPDATE rezerwacje SET status = 'anulowana' WHERE id = 2;
+
+SET @zmienil_id = NULL;

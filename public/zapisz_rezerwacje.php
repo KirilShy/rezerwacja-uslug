@@ -44,20 +44,32 @@ if ($blad) {
     przekieruj($powrot . (poprawnaData($data) ? '&data=' . $data : ''));
 }
 
-$stmt = $pdo->prepare(
-    "INSERT INTO rezerwacje (uzytkownik_id, pracownik_id, usluga_id, data_rezerwacji, godzina_od, godzina_do, status, komentarz)
-     VALUES (?, ?, ?, ?, ?, ?, 'oczekujaca', ?)"
-);
-$stmt->execute([
-    $_SESSION['user_id'],
-    $pracownikId,
-    $usluga['id'],
-    $data,
-    $godzina,
-    czasZMinut(minuty($godzina) + (int) $usluga['czas_trwania']),
-    $komentarz !== '' ? $komentarz : null,
-]);
-zapiszHistorie($pdo, (int) $pdo->lastInsertId(), null, 'oczekujaca');
+// historie utworzenia zapisze wyzwalacz trg_rezerwacje_historia_dodanie,
+// a trg_rezerwacje_kolizja_dodanie jest drugim zabezpieczeniem przed nakladajacymi sie wizytami
+try {
+    $stmt = $pdo->prepare(
+        "INSERT INTO rezerwacje (uzytkownik_id, pracownik_id, usluga_id, data_rezerwacji, godzina_od, godzina_do, status, komentarz)
+         VALUES (?, ?, ?, ?, ?, ?, 'oczekujaca', ?)"
+    );
+    $stmt->execute([
+        $_SESSION['user_id'],
+        $pracownikId,
+        $usluga['id'],
+        $data,
+        $godzina,
+        czasZMinut(minuty($godzina) + (int) $usluga['czas_trwania']),
+        $komentarz !== '' ? $komentarz : null,
+    ]);
+} catch (PDOException $e) {
+    $pdo->rollBack();
+
+    if (!bladKolizji($e)) {
+        throw $e;
+    }
+
+    ustawKomunikat('blad', 'Ten termin jest juz zajety. Wybierz inna godzine.');
+    przekieruj($powrot . '&data=' . $data);
+}
 
 $pdo->commit();
 

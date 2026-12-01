@@ -29,6 +29,11 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     ]);
 }
 
+// wyzwalacze w bazie zapisuja w historii statusow, kto wykonal zmiane
+$pdo->prepare('SET @zmienil_id = ?')->execute([
+    isset($_SESSION['user_id']) && is_int($_SESSION['user_id']) ? $_SESSION['user_id'] : null,
+]);
+
 function zalogowany(): bool
 {
     return isset($_SESSION['user_id'])
