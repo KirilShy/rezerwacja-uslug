@@ -3,6 +3,47 @@ require __DIR__ . '/../includes/admin.php';
 
 const NA_STRONIE = 20;
 
+$blad = '';
+$edytowany = null;
+$edytowanyId = postTekst('akcja') === 'zapisz' ? liczba($_POST['id'] ?? '') : liczba($_GET['edytuj'] ?? '');
+
+if ($edytowanyId > 0) {
+    $stmt = $pdo->prepare('SELECT id, imie, nazwisko, email, telefon, rola FROM uzytkownicy WHERE id = ?');
+    $stmt->execute([$edytowanyId]);
+    $edytowany = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+    if (!$edytowany) {
+        ustawKomunikat('blad', 'Nie znaleziono uzytkownika.');
+        przekieruj('admin_uzytkownicy.php');
+    }
+}
+
+if (postTekst('akcja') === 'zapisz' && $edytowany) {
+    $imie = postTekst('imie');
+    $nazwisko = postTekst('nazwisko');
+    $email = mb_strtolower(postTekst('email'));
+    $telefon = postTekst('telefon');
+
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM uzytkownicy WHERE email = ? AND id <> ?');
+    $stmt->execute([$email, $edytowanyId]);
+
+    if ($imie === '' || $nazwisko === '' || mb_strlen($imie) > 50 || mb_strlen($nazwisko) > 50) {
+        $blad = 'Imie i nazwisko sa wymagane (maksymalnie 50 znakow).';
+    } elseif (mb_strlen($email) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $blad = 'Podaj poprawny adres email.';
+    } elseif ($stmt->fetchColumn() > 0) {
+        $blad = 'Ten email ma juz inne konto.';
+    } elseif ($telefon !== '' && !preg_match('/^[0-9 +-]{6,20}$/', $telefon)) {
+        $blad = 'Podaj poprawny numer telefonu.';
+    } else {
+        $stmt = $pdo->prepare('UPDATE uzytkownicy SET imie = ?, nazwisko = ?, email = ?, telefon = ? WHERE id = ?');
+        $stmt->execute([$imie, $nazwisko, $email, $telefon, $edytowanyId]);
+
+        ustawKomunikat('sukces', 'Zapisano dane uzytkownika.');
+        przekieruj('admin_uzytkownicy.php?' . http_build_query(['szukaj' => $email]));
+    }
+}
+
 if (postTekst('akcja') === 'przelacz') {
     $id = liczba($_POST['id'] ?? '');
 
@@ -64,8 +105,31 @@ $stmt = $pdo->prepare(
 $stmt->execute($parametry);
 $uzytkownicy = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-naglowekAdmina('Uzytkownicy');
+naglowekAdmina($edytowany ? 'Edycja: ' . $edytowany['imie'] . ' ' . $edytowany['nazwisko'] : 'Uzytkownicy');
 ?>
+<?php if ($blad): ?>
+    <p class="blad" role="alert"><?= e($blad) ?></p>
+<?php endif; ?>
+
+<?php if ($edytowany): ?>
+    <?php $pola = $blad ? array_map('postTekst', ['imie' => 'imie', 'nazwisko' => 'nazwisko', 'email' => 'email', 'telefon' => 'telefon']) : $edytowany; ?>
+    <p><a href="admin_uzytkownicy.php">&larr; Wszyscy uzytkownicy</a></p>
+    <form method="post" class="edycja">
+        <?= csrfPole() ?>
+        <input type="hidden" name="akcja" value="zapisz">
+        <input type="hidden" name="id" value="<?= (int) $edytowany['id'] ?>">
+        <p>Rola: <strong><?= e($role[$edytowany['rola']] ?? $edytowany['rola']) ?></strong></p>
+        <label>Imie: <input type="text" name="imie" maxlength="50" required value="<?= e($pola['imie']) ?>"></label>
+        <label>Nazwisko: <input type="text" name="nazwisko" maxlength="50" required value="<?= e($pola['nazwisko']) ?>"></label>
+        <label>Email (login): <input type="email" name="email" maxlength="100" required value="<?= e($pola['email']) ?>"></label>
+        <label>Telefon: <input type="tel" name="telefon" maxlength="20" value="<?= e((string) $pola['telefon']) ?>"></label>
+        <button type="submit">Zapisz</button>
+    </form>
+    <?php
+    stopkaAdmina();
+    exit;
+    ?>
+<?php endif; ?>
 <form method="get" class="filtry">
     <label>Szukaj: <input type="search" name="szukaj" placeholder="imie, nazwisko, email, telefon" value="<?= e($szukaj) ?>"></label>
     <label>Rola:
@@ -108,6 +172,8 @@ naglowekAdmina('Uzytkownicy');
                     </td>
                     <td><span class="status"><?= $u['aktywny'] ? 'Aktywne' : 'Zablokowane' ?></span></td>
                     <td>
+                        <div class="akcje">
+                        <a class="przycisk" href="admin_uzytkownicy.php?edytuj=<?= (int) $u['id'] ?>">Edytuj</a>
                         <?php if ((int) $u['id'] !== (int) $_SESSION['user_id']): ?>
                             <form method="post" class="w-linii"<?= $u['aktywny'] ? ' data-potwierdz="' . e('Zablokowac konto ' . $u['email'] . '?') . '"' : '' ?>>
                                 <?= csrfPole() ?>
@@ -119,6 +185,7 @@ naglowekAdmina('Uzytkownicy');
                                 <button type="submit" class="maly<?= $u['aktywny'] ? ' niebezpieczny' : '' ?>"><?= $u['aktywny'] ? 'Zablokuj' : 'Odblokuj' ?></button>
                             </form>
                         <?php endif; ?>
+                        </div>
                     </td>
                 </tr>
             <?php endforeach; ?>
