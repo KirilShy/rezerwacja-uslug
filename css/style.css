@@ -696,3 +696,7 @@ a.kalendarz-dzien.wybrany {
     flex-basis: 100%;
     margin: 0;
 }
+
+.kalendarz-dzien.dzisiaj {
+    outline: 2px solid var(--kolor-glowny);
+}

@@ -134,6 +134,7 @@ function linkiAdmina(): array
         'admin_pracownicy.php' => 'Pracownicy',
         'admin_uzytkownicy.php' => 'Uzytkownicy',
         'admin_rezerwacje.php' => 'Rezerwacje',
+        'admin_kalendarz.php' => 'Kalendarz',
     ];
 
     // modul pojawia sie w menu dopiero, gdy jego strona istnieje
