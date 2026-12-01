@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/wspolne.php';
+require_once __DIR__ . '/../includes/poczta.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../config/database.php';
 
@@ -48,6 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$imie, $nazwisko, $email, $hash, $telefon, 'klient']);
 
             zalogujUzytkownika((int) $pdo->lastInsertId(), $imie, 'klient');
+
+            wyslijMail(
+                $email,
+                'Potwierdzenie rejestracji - serwis komputerowy',
+                "Czesc $imie,\n\ndziekujemy za zalozenie konta. Mozesz juz rezerwowac wizyty:\n"
+                . adresStrony() . '/public/rezerwacja.php'
+            );
 
             header('Location: panel_klienta.php');
             exit;

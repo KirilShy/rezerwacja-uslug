@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../includes/wspolne.php';
 require __DIR__ . '/../includes/statusy.php';
+require __DIR__ . '/../includes/poczta.php';
 
 wymagajLogowania();
 
@@ -28,6 +29,19 @@ if ($rola === 'pracownik') {
 
 if (postTekst('akcja') === 'status') {
     $blad = zmienStatus($pdo, $id, postTekst('status'), $warunek, $parametry);
+
+    // klient dostaje maila, gdy wizyta zostanie potwierdzona albo anulowana przez serwis
+    if (!$blad && in_array(postTekst('status'), ['potwierdzona', 'anulowana'], true)) {
+        $stmt = $pdo->prepare('SELECT * FROM v_rezerwacje WHERE id = ?');
+        $stmt->execute([$id]);
+        $r = $stmt->fetch(PDO::FETCH_ASSOC);
+        wyslijMail(
+            $r['klient_email'],
+            'Wizyta ' . mb_strtolower(nazwaStatusu($r['status'])) . ' - serwis komputerowy',
+            'Twoja wizyta "' . $r['usluga'] . '" w dniu ' . data($r['data_rezerwacji']) . ' o ' . godzina($r['godzina_od'])
+            . ' ma teraz status: ' . nazwaStatusu($r['status']) . ".\n\n" . adresStrony() . '/public/panel_klienta.php'
+        );
+    }
 
     ustawKomunikat($blad ? 'blad' : 'sukces', $blad ?? 'Zmieniono status wizyty.');
     przekieruj('wizyta.php?id=' . $id);

@@ -2,6 +2,7 @@
 require __DIR__ . '/../includes/wspolne.php';
 require __DIR__ . '/../includes/terminy.php';
 require __DIR__ . '/../includes/statusy.php';
+require __DIR__ . '/../includes/poczta.php';
 
 chronStrone('klient');
 
@@ -71,7 +72,24 @@ try {
     przekieruj($powrot . '&data=' . $data);
 }
 
+$idRezerwacji = (int) $pdo->lastInsertId();
 $pdo->commit();
+
+// potwierdzenie mailem wysylamy dopiero po zapisie; jesli mail nie dojdzie, rezerwacja i tak jest w bazie
+$stmt = $pdo->prepare('SELECT * FROM v_rezerwacje WHERE id = ?');
+$stmt->execute([$idRezerwacji]);
+$r = $stmt->fetch(PDO::FETCH_ASSOC);
+wyslijMail(
+    $r['klient_email'],
+    'Potwierdzenie rezerwacji - serwis komputerowy',
+    "Dziekujemy za rezerwacje.\n\n"
+    . "Usluga: {$r['usluga']}\n"
+    . 'Termin: ' . data($r['data_rezerwacji']) . ', ' . godzina($r['godzina_od']) . '-' . godzina($r['godzina_do']) . "\n"
+    . "Pracownik: {$r['pracownik']}\n"
+    . 'Cena: ' . cena($r['cena']) . "\n\n"
+    . "Status: oczekuje na potwierdzenie. Rezerwacje mozesz sprawdzic lub anulowac w panelu klienta:\n"
+    . adresStrony() . '/public/panel_klienta.php'
+);
 
 ustawKomunikat('sukces', 'Rezerwacja zostala zapisana i czeka na potwierdzenie.');
 przekieruj('panel_klienta.php');
