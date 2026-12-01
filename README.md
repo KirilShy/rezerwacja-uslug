@@ -27,11 +27,13 @@ Hasło: `haslo123`
 
 ## Funkcje dodatkowe
 
-- historia zmian statusów rezerwacji
-- dni wolne i urlopy pracowników
-- wolne godziny pobierane przez AJAX
-- statystyki na dashboardzie admina
-- eksport rezerwacji do CSV
+- widoki, funkcje i wyzwalacze w bazie (opis: `docs/widoki_wyzwalacze_funkcje.txt`)
+- kalendarz wyboru terminu, wolne godziny pobierane przez AJAX, kalendarz rezerwacji dla admina
+- filtrowanie oferty według kategorii i dostępności
+- reset hasła mailem, potwierdzenia rejestracji i rezerwacji mailem
+- historia zmian statusów, dni wolne i urlopy pracowników
+- statystyki na dashboardzie, eksport rezerwacji do CSV
 - testy automatyczne logiki rezerwacji
 - limit prób logowania, zmiana hasła, tokeny CSRF
-- wyszukiwanie i stronicowanie w panelu admina
+
+Pełna dokumentacja: [docs/dokumentacja.md](docs/dokumentacja.md)

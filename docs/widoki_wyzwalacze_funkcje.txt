@@ -1,0 +1,126 @@
+SYSTEM REZERWACJI USŁUG - WIDOKI, WYZWALACZE, FUNKCJE I TRANSAKCJE
+Autorzy: Kyrylo Shynkarenko, Sandro Radomski
+
+Wszystkie obiekty bazy są zdefiniowane w pliku database/database.sql.
+Numery linii w nawiasach dotyczą tego pliku lub podanego pliku PHP.
+
+
+1. WIDOKI (VIEW)
+================
+
+v_rezerwacje (database.sql, linia 225)
+  Co robi: łączy rezerwację z klientem, pracownikiem, usługą i kategorią
+  (imię i nazwisko klienta, email, telefon, nazwa usługi, cena, czas trwania)
+  i wylicza kolumnę "przyszla" (aktywna rezerwacja z terminem w przyszłości).
+  Dzięki temu strony nie powtarzają tych samych pięciu złączeń JOIN.
+  Gdzie użyty:
+  - panel klienta, lista "Przyszłe" i "Zakończone i anulowane"   public/panel_klienta.php
+  - panel pracownika, wizyty na dziś / przyszłe / historia      public/panel_pracownika.php
+  - szczegóły wizyty (pracownik i admin)                        public/wizyta.php
+  - admin: lista rezerwacji z filtrami i eksport do CSV         public/admin_rezerwacje.php
+  - admin: wizyty na dziś na dashboardzie                       public/panel_admina.php
+  - admin: wizyty wybranego dnia w kalendarzu                   public/admin_kalendarz.php
+  - treść maila z potwierdzeniem rezerwacji i zmiany statusu    public/zapisz_rezerwacje.php, public/wizyta.php
+
+v_statystyki_uslug (database.sql, linia 240)
+  Co robi: dla każdej usługi liczy wszystkie rezerwacje, rezerwacje bez
+  anulowanych, zrealizowane i przychód ze zrealizowanych wizyt.
+  Gdzie użyty:
+  - dashboard admina, wykres "Najpopularniejsze usługi"        public/panel_admina.php
+  - lista usług admina, kolumny "Rezerwacje" i "Przychód"       public/admin_uslugi.php
+
+v_oferta (database.sql, linia 251)
+  Co robi: aktywne usługi z kategorią i liczbą aktywnych pracowników,
+  którzy mogą je wykonać (dostępność usługi).
+  Gdzie użyty:
+  - strona główna z ofertą: filtr kategorii, filtr "tylko dostępne usługi",
+    oznaczenie "chwilowo niedostępna"                            public/index.php
+
+
+2. FUNKCJE (FUNCTION)
+=====================
+
+f_koliduje(pracownik, data, od, do, pomin_id) (database.sql, linia 133)
+  Co robi: zwraca liczbę aktywnych rezerwacji pracownika (oczekująca,
+  potwierdzona), które nachodzą na podany przedział godzin.
+  Reguła: wizyty kolidują, gdy nowa zaczyna się przed końcem istniejącej
+  i kończy się po jej początku. Istniejąca 10:00-11:00 blokuje 9:30-10:30,
+  10:15-10:45, 10:30-11:30 i 9:30-11:30, ale nie 9:00-10:00 ani 11:00-12:00.
+  Gdzie użyta: w wyzwalaczach trg_rezerwacje_kolizja_dodanie i
+  trg_rezerwacje_kolizja_zmiana oraz w testach (tests/testy.php).
+
+f_przychod(od, do) (database.sql, linia 152)
+  Co robi: zwraca sumę cen zrealizowanych wizyt w podanym okresie.
+  Gdzie użyta: dashboard admina, kafelki "Przychód w tym miesiącu"
+  i "Przychód łącznie" (public/panel_admina.php).
+
+
+3. WYZWALACZE (TRIGGER)
+=======================
+
+trg_rezerwacje_kolizja_dodanie - BEFORE INSERT ON rezerwacje (linia 168)
+trg_rezerwacje_kolizja_zmiana  - BEFORE UPDATE ON rezerwacje (linia 178)
+  Co robią: przed zapisem nowej rezerwacji albo zmianą istniejącej
+  (np. przywróceniem anulowanej) wywołują f_koliduje. Jeśli termin jest
+  zajęty, przerywają zapis błędem SIGNAL SQLSTATE '45000'.
+  Po co: baza sama pilnuje, żeby u jednego pracownika nie było dwóch
+  nachodzących na siebie wizyt, nawet gdyby ktoś zapisał dane z pominięciem
+  aplikacji. Aplikacja zamienia ten błąd na komunikat "Ten termin jest już
+  zajęty" (funkcja bladKolizji w includes/statusy.php, użyta w
+  public/zapisz_rezerwacje.php i przy zmianie statusu).
+
+trg_rezerwacje_historia_dodanie - AFTER INSERT ON rezerwacje (linia 189)
+trg_rezerwacje_historia_zmiana  - AFTER UPDATE ON rezerwacje (linia 197)
+  Co robią: zapisują w tabeli historia_statusow utworzenie rezerwacji
+  i każdą zmianę jej statusu (status przed, status po, kto, kiedy).
+  Kto wykonał zmianę: aplikacja przy każdym żądaniu ustawia zmienną sesji
+  MySQL @zmienil_id na id zalogowanego użytkownika (includes/auth.php),
+  a wyzwalacz ją odczytuje.
+  Gdzie widać efekt: szczegóły wizyty, tabela "Historia statusów"
+  (public/wizyta.php). Aplikacja nie zapisuje historii sama - robi to baza.
+
+trg_uzytkownicy_email_dodanie - BEFORE INSERT ON uzytkownicy (linia 208)
+trg_uzytkownicy_email_zmiana  - BEFORE UPDATE ON uzytkownicy (linia 215)
+  Co robią: zapisują email małymi literami i bez spacji na końcach,
+  więc "Ewa@Klient.pl" i "ewa@klient.pl" to ten sam login, a kontrola
+  unikalności emaila działa niezależnie od wielkości liter.
+
+
+4. TRANSAKCJE
+=============
+
+- Zapis rezerwacji (public/zapisz_rezerwacje.php): transakcja z blokadą
+  wiersza pracownika (SELECT ... FOR UPDATE). Termin jest sprawdzany jeszcze
+  raz tuż przed zapisem, a dwie równoczesne próby zajęcia tego samego
+  terminu wykonują się po kolei, więc przechodzi tylko jedna.
+- Zmiana statusu rezerwacji (includes/statusy.php, funkcja zmienStatus):
+  odczyt z blokadą FOR UPDATE i zmiana w jednej transakcji; błąd z wyzwalacza
+  wycofuje transakcję.
+- Dodanie pracownika (public/admin_pracownicy.php): konto użytkownika i rekord
+  pracownika powstają razem albo wcale.
+- Zapis usług pracownika i godzin pracy (public/admin_pracownicy.php):
+  usunięcie starych wpisów i wstawienie nowych w jednej transakcji.
+- Ustawienie nowego hasła po resecie (public/nowe_haslo.php): zmiana hasła
+  i unieważnienie wszystkich linków resetu w jednej transakcji.
+
+
+5. INNE ROZWIĄZANIA USPRAWNIAJĄCE DZIAŁANIE SYSTEMU
+==================================================
+
+- Klucze obce z ON DELETE RESTRICT / CASCADE oraz ograniczenia CHECK
+  (np. koniec wizyty po początku, cena >= 0, dzień tygodnia 1-7).
+- Indeksy: rezerwacje (pracownik_id, data_rezerwacji) i (uzytkownik_id),
+  próby logowania (email, data_proby), dni wolne (pracownik_id, data_od, data_do).
+- Automatyczne wyliczanie wolnych godzin z godzin pracy, czasu trwania usługi,
+  urlopów i istniejących rezerwacji (includes/terminy.php).
+- Kalendarz wyboru daty z pobieraniem godzin przez AJAX (public/rezerwacja.php,
+  public/terminy_json.php, js/script.js) oraz kalendarz rezerwacji dla admina
+  (public/admin_kalendarz.php).
+- Reset hasła mailem: w bazie jest tylko skrót SHA-256 tokenu, link działa
+  1 godzinę i tylko raz (public/zapomnialem_hasla.php, public/nowe_haslo.php).
+- Potwierdzenia mailem: rejestracji, rezerwacji, potwierdzenia lub anulowania
+  wizyty (includes/poczta.php, biblioteka PHPMailer).
+- Bezpieczeństwo: hasła password_hash, zapytania z parametrami (PDO),
+  tokeny CSRF, limit 5 nieudanych prób logowania na 15 minut,
+  kontrola roli i właściciela danych przy każdej stronie.
+- Testy automatyczne logiki rezerwacji i obiektów bazy: php tests/testy.php
