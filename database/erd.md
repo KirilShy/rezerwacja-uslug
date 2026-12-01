@@ -13,6 +13,7 @@ erDiagram
     kategorie_uslug ||--o{ uslugi : "zawiera"
     rezerwacje ||--o{ historia_statusow : "ma historie"
     uzytkownicy ||--o{ historia_statusow : "zmienia"
+    uzytkownicy ||--o{ resety_hasla : "resetuje haslo"
 
     uzytkownicy {
         int id PK
@@ -93,5 +94,13 @@ erDiagram
         date data_od
         date data_do
         varchar powod
+    }
+
+    resety_hasla {
+        int id PK
+        int uzytkownik_id FK
+        char token_hash UK
+        datetime wygasa
+        tinyint uzyty
     }
 ```

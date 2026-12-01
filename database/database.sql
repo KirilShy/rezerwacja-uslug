@@ -112,6 +112,17 @@ CREATE TABLE proby_logowania (
     INDEX idx_email_data (email, data_proby)
 );
 
+CREATE TABLE resety_hasla (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    uzytkownik_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL COMMENT 'sha256 tokenu; sam token jest tylko w mailu',
+    wygasa DATETIME NOT NULL,
+    uzyty TINYINT(1) NOT NULL DEFAULT 0,
+    data_utworzenia TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (uzytkownik_id) REFERENCES uzytkownicy(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_token (token_hash)
+);
+
 -- ===== funkcje, widoki i wyzwalacze =====
 -- DELIMITER zmienia znak konca polecenia, zeby srednik wewnatrz BEGIN ... END nie konczyl definicji
 

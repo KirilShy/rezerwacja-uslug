@@ -138,6 +138,9 @@ naglowekStrony('Logowanie', menuGlowne());
     <button type="submit">Zaloguj się</button>
 </form>
 
-<p class="pod-formularzem">Nie masz konta? <a href="rejestracja.php">Zarejestruj się</a></p>
+<p class="pod-formularzem">
+    Nie masz konta? <a href="rejestracja.php">Zarejestruj się</a><br>
+    <a href="zapomnialem_hasla.php">Nie pamiętasz hasła?</a>
+</p>
 <?php
 stopkaStrony();
