@@ -1,0 +1,62 @@
+# Wdrozenie na serwerze z Dockerem i Traefikiem (HTTPS). Hasla sa w pliku .env poza katalogiem strony,
+# uruchomienie: docker compose --env-file /docker/rezerwacja/.env up -d --build
+services:
+  db:
+    image: mysql:8.4
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: Europe/Warsaw
+    # funkcje i wyzwalacze moze tworzyc tez zwykly uzytkownik bazy
+    command: --log-bin-trust-function-creators=1
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - wewnetrzna
+
+  app:
+    build: .
+    restart: always
+    depends_on:
+      - db
+    volumes:
+      - ..:/var/www/html
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.rezerwacja.rule=Host(`${APP_HOST}`)
+      - traefik.http.routers.rezerwacja.entrypoints=web,websecure
+      - traefik.http.routers.rezerwacja.tls=true
+      - traefik.http.routers.rezerwacja.tls.certresolver=mytlschallenge
+      - traefik.http.services.rezerwacja.loadbalancer.server.port=80
+    networks:
+      - wewnetrzna
+      - n8n_default
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    restart: always
+    depends_on:
+      - db
+    environment:
+      PMA_HOST: db
+      PMA_ABSOLUTE_URI: https://${PMA_HOST}/
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.rezerwacja-pma.rule=Host(`${PMA_HOST}`)
+      - traefik.http.routers.rezerwacja-pma.entrypoints=web,websecure
+      - traefik.http.routers.rezerwacja-pma.tls=true
+      - traefik.http.routers.rezerwacja-pma.tls.certresolver=mytlschallenge
+      - traefik.http.services.rezerwacja-pma.loadbalancer.server.port=80
+    networks:
+      - wewnetrzna
+      - n8n_default
+
+volumes:
+  db_data:
+
+networks:
+  wewnetrzna:
+  n8n_default:
+    external: true

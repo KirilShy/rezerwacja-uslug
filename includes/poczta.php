@@ -27,6 +27,8 @@ function wyslijMail(string $do, string $temat, string $tresc): bool
         $katalog = __DIR__ . '/../logs';
         if (!is_dir($katalog)) {
             mkdir($katalog);
+            // log z linkami resetu hasla nie moze byc dostepny z przegladarki
+            file_put_contents($katalog . '/.htaccess', "Require all denied\n");
         }
         file_put_contents(
             $katalog . '/poczta.log',

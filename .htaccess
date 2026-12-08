@@ -1,0 +1,2 @@
+# katalog .git i pliki ukryte nie sa dostepne z przegladarki
+RedirectMatch 404 "/\."
