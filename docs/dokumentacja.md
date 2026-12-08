@@ -1,9 +1,9 @@
 # System rezerwacji usług - dokumentacja
 
-**Autorzy:** Kyrylo Shynkarenko, Sandro Radomski
-**Wersja online:** https://rezerwacja.srv2137382.hstgr.cloud
-**phpMyAdmin:** https://pma.srv2137382.hstgr.cloud
-**Repozytorium:** https://github.com/KirilShy/rezerwacja-uslug
+- **Autorzy:** Kyrylo Shynkarenko, Sandro Radomski
+- **Wersja online:** https://rezerwacja.srv2137382.hstgr.cloud
+- **phpMyAdmin:** https://pma.srv2137382.hstgr.cloud
+- **Repozytorium:** https://github.com/KirilShy/rezerwacja-uslug
 
 ## Spis treści
 
