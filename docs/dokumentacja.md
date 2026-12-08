@@ -34,9 +34,9 @@ System pilnuje, żeby u jednego pracownika nie powstały dwie nakładające się
 | Rola | Funkcje |
 |---|---|
 | Gość | przegląda ofertę, filtruje usługi według kategorii i dostępności, sprawdza wolne terminy w kalendarzu, zakłada konto |
-| Klient | loguje się, resetuje zapomniane hasło, rezerwuje wizytę (usługa → pracownik → data → godzina → potwierdzenie), widzi historię swoich rezerwacji, anuluje przyszłą rezerwację, edytuje swoje dane i zmienia hasło, dostaje potwierdzenia mailem |
+| Klient | loguje się, odzyskuje dostęp po zapomnieniu hasła, rezerwuje wizytę (usługa → pracownik → data → godzina → potwierdzenie), widzi historię swoich rezerwacji, anuluje przyszłą rezerwację, edytuje swoje dane i zmienia hasło, dostaje potwierdzenia mailem |
 | Pracownik | widzi wizyty na dziś, przyszłe i historię, otwiera szczegóły wizyty z danymi klienta, zmienia status wizyty |
-| Administrator | dashboard ze statystykami, zarządzanie kategoriami, usługami, pracownikami (usługi, godziny pracy, urlopy), klientami (edycja, blokowanie), rezerwacjami (filtry, zmiana statusu, eksport CSV), kalendarz rezerwacji |
+| Administrator | dashboard ze statystykami, zarządzanie kategoriami, usługami, pracownikami (usługi, godziny pracy, urlopy), klientami (edycja, blokowanie, reset hasła), rezerwacjami (filtry, zmiana statusu, eksport CSV), kalendarz rezerwacji |
 
 Klient nie może zarezerwować wizyty bez konta. Statusy rezerwacji: oczekująca, potwierdzona, zrealizowana, anulowana.
 
@@ -170,7 +170,7 @@ Szczegółowy opis, gdzie każdy obiekt jest używany, oraz lista transakcji: `d
 
 ## 8. Bezpieczeństwo
 
-- hasła: `password_hash()` / `password_verify()`, reset hasła przez jednorazowy link ważny 1 godzinę (w bazie tylko skrót SHA-256 tokenu),
+- hasła: `password_hash()` / `password_verify()`; reset hasła przez administratora (losowe hasło tymczasowe pokazane raz) albo, przy skonfigurowanym SMTP, przez jednorazowy link ważny 1 godzinę (w bazie tylko skrót SHA-256 tokenu),
 - SQL: wyłącznie zapytania z parametrami (PDO, `ATTR_EMULATE_PREPARES = false`),
 - XSS: każdy tekst wyświetlany w HTML przechodzi przez `htmlspecialchars` (funkcja `e()`),
 - CSRF: ukryty token w każdym formularzu, sprawdzany na serwerze,
@@ -188,7 +188,7 @@ Szczegółowy opis, gdzie każdy obiekt jest używany, oraz lista transakcji: `d
 2. **Rezerwacja**: na stronie głównej wybierz usługę (możesz filtrować po kategorii i dniu z wolnym terminem), kliknij „Zarezerwuj termin”, wybierz pracownika, kliknij dzień w kalendarzu (zielone dni mają wolne godziny), wybierz godzinę, opcjonalnie dodaj komentarz i potwierdź. Przyjdzie mail z podsumowaniem.
 3. **Moje rezerwacje**: lista przyszłych oraz zakończonych i anulowanych wizyt z usługą, pracownikiem, datą, godziną, ceną i statusem. Przyszłą wizytę można anulować.
 4. **Moje konto**: edycja imienia, nazwiska i telefonu, zmiana hasła.
-5. **Zapomniane hasło**: „Nie pamiętasz hasła?” na stronie logowania, podaj email i otwórz link z maila.
+5. **Zapomniane hasło**: administrator ustawia w panelu hasło tymczasowe, które klient zmienia po zalogowaniu w „Moje konto” → „Zmień hasło”. Jeśli serwer ma skonfigurowaną pocztę (SMTP), klient może też sam wysłać sobie link resetu przez „Nie pamiętasz hasła?” na stronie logowania.
 
 ### Pracownik
 
@@ -204,7 +204,7 @@ Szczegółowy opis, gdzie każdy obiekt jest używany, oraz lista transakcji: `d
 | Kategorie | dodawanie, edycja, usuwanie (tylko kategorii bez usług) |
 | Usługi | dodawanie, edycja, aktywacja/dezaktywacja, usuwanie usług bez rezerwacji |
 | Pracownicy | dodawanie, dane, aktywność, przypisane usługi, godziny pracy, dni wolne |
-| Użytkownicy | wyszukiwanie, edycja danych, blokowanie i odblokowanie kont |
+| Użytkownicy | wyszukiwanie, edycja danych, reset hasła (hasło tymczasowe), blokowanie i odblokowanie kont |
 | Rezerwacje | filtrowanie po dacie, statusie, pracowniku i kliencie, szczegóły, zmiana statusu, eksport CSV |
 | Kalendarz | miesiąc z liczbą wizyt i urlopami; kliknięcie dnia pokazuje jego wizyty |
 

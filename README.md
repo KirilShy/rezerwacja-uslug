@@ -31,7 +31,7 @@ Hasło: `haslo123`
 - widoki, funkcje i wyzwalacze w bazie (opis: `docs/widoki_wyzwalacze_funkcje.txt`)
 - kalendarz wyboru terminu, wolne godziny pobierane przez AJAX, kalendarz rezerwacji dla admina
 - filtrowanie oferty według kategorii i dostępności
-- reset hasła mailem, potwierdzenia rejestracji i rezerwacji mailem
+- reset hasła przez administratora (hasło tymczasowe) lub mailem po skonfigurowaniu SMTP
 - historia zmian statusów, dni wolne i urlopy pracowników
 - statystyki na dashboardzie, eksport rezerwacji do CSV
 - testy automatyczne logiki rezerwacji

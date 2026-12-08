@@ -8,7 +8,7 @@ if (zalogowany()) {
 
 $wyslano = false;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && defined('SMTP_HOST')) {
     sprawdzCsrf();
 
     $email = mb_strtolower(postTekst('email'));
@@ -49,12 +49,20 @@ naglowekStrony('Reset hasla', menuGlowne());
     <p class="sukces" role="alert">Jesli konto o tym adresie istnieje, wyslalismy na nie link do ustawienia nowego hasla. Link jest wazny 1 godzine.</p>
 <?php endif; ?>
 
-<form method="post">
-    <?= csrfPole() ?>
-    <p>Podaj email konta, a wyslemy link do ustawienia nowego hasla.</p>
-    <label>Email: <input type="email" name="email" maxlength="100" autocomplete="email" required></label>
-    <button type="submit">Wyslij link</button>
-</form>
+<?php if (defined('SMTP_HOST')): ?>
+    <form method="post">
+        <?= csrfPole() ?>
+        <p>Podaj email konta, a wyslemy link do ustawienia nowego hasla.</p>
+        <label>Email: <input type="email" name="email" maxlength="100" autocomplete="email" required></label>
+        <button type="submit">Wyslij link</button>
+    </form>
+<?php else: ?>
+    <?php // bez skonfigurowanej poczty nie udajemy, ze wyslalismy maila ?>
+    <div class="karta">
+        <p>Aby odzyskac dostep do konta, skontaktuj sie z serwisem.</p>
+        <p>Administrator ustawi Ci haslo tymczasowe, ktore po zalogowaniu zmienisz w zakladce „Moje konto” → „Zmien haslo”.</p>
+    </div>
+<?php endif; ?>
 
 <p class="pod-formularzem"><a href="logowanie.php">Wroc do logowania</a></p>
 <?php

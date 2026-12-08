@@ -100,8 +100,9 @@ trg_uzytkownicy_email_zmiana  - BEFORE UPDATE ON uzytkownicy (linia 215)
   pracownika powstają razem albo wcale.
 - Zapis usług pracownika i godzin pracy (public/admin_pracownicy.php):
   usunięcie starych wpisów i wstawienie nowych w jednej transakcji.
-- Ustawienie nowego hasła po resecie (public/nowe_haslo.php): zmiana hasła
-  i unieważnienie wszystkich linków resetu w jednej transakcji.
+- Reset hasła przez administratora (public/admin_uzytkownicy.php) i ustawienie
+  nowego hasła z linku (public/nowe_haslo.php): zmiana hasła i unieważnienie
+  wszystkich linków resetu w jednej transakcji.
 
 
 5. INNE ROZWIĄZANIA USPRAWNIAJĄCE DZIAŁANIE SYSTEMU
@@ -116,8 +117,11 @@ trg_uzytkownicy_email_zmiana  - BEFORE UPDATE ON uzytkownicy (linia 215)
 - Kalendarz wyboru daty z pobieraniem godzin przez AJAX (public/rezerwacja.php,
   public/terminy_json.php, js/script.js) oraz kalendarz rezerwacji dla admina
   (public/admin_kalendarz.php).
-- Reset hasła mailem: w bazie jest tylko skrót SHA-256 tokenu, link działa
-  1 godzinę i tylko raz (public/zapomnialem_hasla.php, public/nowe_haslo.php).
+- Reset hasła: administrator ustawia losowe hasło tymczasowe w transakcji,
+  która unieważnia też linki resetu (public/admin_uzytkownicy.php). Przy
+  skonfigurowanym SMTP klient może sam dostać link mailem: w bazie jest tylko
+  skrót SHA-256 tokenu, link działa 1 godzinę i tylko raz
+  (public/zapomnialem_hasla.php, public/nowe_haslo.php).
 - Potwierdzenia mailem: rejestracji, rezerwacji, potwierdzenia lub anulowania
   wizyty (includes/poczta.php, biblioteka PHPMailer).
 - Bezpieczeństwo: hasła password_hash, zapytania z parametrami (PDO),

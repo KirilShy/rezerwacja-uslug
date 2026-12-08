@@ -5,7 +5,7 @@ const NA_STRONIE = 20;
 
 $blad = '';
 $edytowany = null;
-$edytowanyId = postTekst('akcja') === 'zapisz' ? liczba($_POST['id'] ?? '') : liczba($_GET['edytuj'] ?? '');
+$edytowanyId = in_array(postTekst('akcja'), ['zapisz', 'reset_hasla'], true) ? liczba($_POST['id'] ?? '') : liczba($_GET['edytuj'] ?? '');
 
 if ($edytowanyId > 0) {
     $stmt = $pdo->prepare('SELECT id, imie, nazwisko, email, telefon, rola FROM uzytkownicy WHERE id = ?');
@@ -16,6 +16,22 @@ if ($edytowanyId > 0) {
         ustawKomunikat('blad', 'Nie znaleziono uzytkownika.');
         przekieruj('admin_uzytkownicy.php');
     }
+}
+
+// reset hasla przez administratora: losowe haslo tymczasowe, ktore admin przekazuje klientowi
+// (np. telefonicznie); klient zmienia je potem w "Moje konto" -> "Zmien haslo"
+if (postTekst('akcja') === 'reset_hasla' && $edytowany) {
+    $tymczasowe = substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(12))), 0, 10);
+
+    $pdo->beginTransaction();
+    $stmt = $pdo->prepare('UPDATE uzytkownicy SET haslo = ? WHERE id = ?');
+    $stmt->execute([password_hash($tymczasowe, PASSWORD_DEFAULT), $edytowanyId]);
+    $stmt = $pdo->prepare('UPDATE resety_hasla SET uzyty = 1 WHERE uzytkownik_id = ?');
+    $stmt->execute([$edytowanyId]);
+    $pdo->commit();
+
+    ustawKomunikat('sukces', 'Nowe haslo tymczasowe dla ' . $edytowany['email'] . ': ' . $tymczasowe . ' (pokazane tylko raz, przekaz je uzytkownikowi).');
+    przekieruj('admin_uzytkownicy.php?edytuj=' . $edytowanyId);
 }
 
 if (postTekst('akcja') === 'zapisz' && $edytowany) {
@@ -124,6 +140,15 @@ naglowekAdmina($edytowany ? 'Edycja: ' . $edytowany['imie'] . ' ' . $edytowany['
         <label>Email (login): <input type="email" name="email" maxlength="100" required value="<?= e($pola['email']) ?>"></label>
         <label>Telefon: <input type="tel" name="telefon" maxlength="20" value="<?= e((string) $pola['telefon']) ?>"></label>
         <button type="submit">Zapisz</button>
+    </form>
+
+    <h2>Reset hasla</h2>
+    <form method="post" class="edycja" data-potwierdz="<?= e('Ustawic nowe haslo tymczasowe dla ' . $edytowany['email'] . '? Obecne haslo przestanie dzialac.') ?>">
+        <?= csrfPole() ?>
+        <input type="hidden" name="akcja" value="reset_hasla">
+        <input type="hidden" name="id" value="<?= (int) $edytowany['id'] ?>">
+        <p>System wygeneruje losowe haslo tymczasowe i pokaze je raz. Przekaz je uzytkownikowi, a on zmieni je po zalogowaniu.</p>
+        <button type="submit" class="niebezpieczny">Ustaw haslo tymczasowe</button>
     </form>
     <?php
     stopkaAdmina();
