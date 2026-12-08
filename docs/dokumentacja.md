@@ -1,7 +1,8 @@
 # System rezerwacji usług - dokumentacja
 
 **Autorzy:** Kyrylo Shynkarenko, Sandro Radomski
-**Wersja online:** http://rezerwacja-uslug.infy.click
+**Wersja online:** https://rezerwacja.srv2137382.hstgr.cloud
+**phpMyAdmin:** https://pma.srv2137382.hstgr.cloud
 **Repozytorium:** https://github.com/KirilShy/rezerwacja-uslug
 
 ## Spis treści
@@ -217,7 +218,21 @@ Testy sprawdzają regułę kolizji (wszystkie przykłady z wymagań), wyliczanie
 
 ## 11. Wdrożenie na serwer
 
-1. Wgraj pliki repozytorium (bez `tests/`) do katalogu strony na serwerze.
-2. Utwórz bazę i zaimportuj `database/database.sql` (np. w phpMyAdmin), pomijając linie `DROP DATABASE`, `CREATE DATABASE` i `USE`, jeśli hosting nie pozwala tworzyć baz.
-3. Utwórz na serwerze `config/config.local.php` z danymi bazy, SMTP i adresem strony.
-4. Hosting musi pozwalać na tworzenie widoków, funkcji i wyzwalaczy (uprawnienia `CREATE VIEW`, `CREATE ROUTINE`, `TRIGGER`).
+Aplikacja działa na serwerze VPS (Ubuntu) w kontenerach Docker opisanych w `deploy/docker-compose.yml`:
+
+| Kontener | Zadanie |
+|---|---|
+| `app` | PHP 8.4 + Apache (`deploy/Dockerfile`), katalog strony to repozytorium |
+| `db` | MySQL 8.4; dostępna tylko wewnątrz sieci Dockera, nie z internetu |
+| `phpmyadmin` | phpMyAdmin pod adresem https://pma.srv2137382.hstgr.cloud |
+
+HTTPS (certyfikaty Let's Encrypt) zapewnia serwer pośredniczący Traefik działający na tym samym VPS.
+
+Kroki wdrożenia:
+
+1. `git clone` repozytorium na serwer, utworzenie pliku `.env` z hasłem roota bazy (poza katalogiem strony) i `config/config.local.php` z danymi bazy i adresem strony.
+2. `docker compose --env-file .env up -d --build` w katalogu `deploy/`.
+3. Import `database/database.sql` jako root bazy i utworzenie użytkowników: `rezerwacja` dla aplikacji (tylko SELECT, INSERT, UPDATE, DELETE, EXECUTE) oraz osobnego konta do przeglądania bazy w phpMyAdmin.
+4. Aktualizacja: `git pull` na serwerze (kod jest podmontowany do kontenera).
+
+Baza musi pozwalać na tworzenie widoków, funkcji i wyzwalaczy; w MySQL z włączonym logiem binarnym kontener bazy działa z opcją `--log-bin-trust-function-creators=1`.

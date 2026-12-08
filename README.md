@@ -2,11 +2,12 @@
 
 Aplikacja do rezerwacji wizyt w serwisie komputerowym. Klient wybiera usługę, pracownika, datę i wolną godzinę, a pracownik i administrator obsługują rezerwacje w swoich panelach.
 
-Wersja online: http://rezerwacja-uslug.infy.click
+Wersja online: https://rezerwacja.srv2137382.hstgr.cloud
+phpMyAdmin: https://pma.srv2137382.hstgr.cloud
 
 **Autorzy:** Kyrylo Shynkarenko, Sandro Radomski
 
-**Technologie:** PHP 8 (PDO), MySQL, HTML5, CSS3, JavaScript
+**Technologie:** PHP 8.4 (PDO), MySQL 8.4, HTML5, CSS3, JavaScript
 
 ## Uruchomienie
 

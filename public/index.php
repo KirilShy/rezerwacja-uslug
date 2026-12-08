@@ -51,7 +51,7 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $usluga) {
     $kategorie[$usluga['kategoria_id']]['uslugi'][] = $usluga;
 }
 
-naglowekStrony('Serwis komputerowy - rezerwacja usług', menuGlowne());
+naglowekStrony('Rezerwacja usług', menuGlowne());
 ?>
     <form method="get" class="filtry">
         <label>Kategoria:
